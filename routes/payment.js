@@ -272,6 +272,96 @@ function liveStripeSubscription(plan, now = new Date()) {
   return !plan.currentPeriodEnd || new Date(plan.currentPeriodEnd) > now;
 }
 
+// Which exam a tier sells: 'nce' or 'ncmhce'. A subscription with an unknown
+// tier is recorded as the NCMHCE monthly plan (see subscriptionRecord).
+function examOf(tierConfig) {
+  return tierConfig && tierConfig.exam === 'nce' ? 'nce' : 'ncmhce';
+}
+
+// The account fields a Stripe subscription writes, shared by the webhook and
+// the checkout-return sync below so the two never drift. Null for a
+// subscription that is not tied to an account.
+function subscriptionRecord(sub) {
+  const userId = sub && sub.metadata && sub.metadata.userId;
+  if (!userId) return null;
+  // The tier the checkout was opened for. NCE tiers live on User.nceAccess
+  // and never touch the NCMHCE plan; an NCMHCE subscription with an unknown
+  // tier is recorded as monthly.
+  const metaTier = sub.metadata.tier;
+  const subTier = TIERS[metaTier]?.mode === 'subscription' ? metaTier : 'monthly';
+  const cfg = TIERS[subTier];
+  const path = planPathFor(cfg);
+  const price = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
+  const update = {
+    [`${path}.tier`]: subTier,
+    [`${path}.status`]: sub.status, // 'trialing', 'active', 'past_due', etc.
+    [`${path}.source`]: 'stripe',
+    [`${path}.stripeSubscriptionId`]: sub.id,
+    [`${path}.cancelAtPeriodEnd`]: !!sub.cancel_at_period_end,
+  };
+  if (price && typeof price.unit_amount === 'number') update[`${path}.planAmount`] = price.unit_amount;
+  // Only write the date when Stripe actually gave us one — never
+  // overwrite a good value with null, and never write an Invalid Date.
+  const periodEnd = subPeriodEnd(sub);
+  if (periodEnd) update[`${path}.currentPeriodEnd`] = periodEnd;
+  // trialUsedAt records that this account has had its one trial.
+  if (sub.status === 'trialing') {
+    update[`${path}.trialUsedAt`] = sub.trial_start ? new Date(sub.trial_start * 1000) : new Date();
+  }
+  return {
+    userId, subTier, cfg, path, price, periodEnd, update,
+    label: cfg.exam === 'nce' ? `NCE ${subTier}` : subTier,
+    guaranteeTier: cfg.exam === 'nce' ? 'nce_guarantee' : 'guarantee',
+  };
+}
+
+// Records a running Stripe subscription on the account when the webhook has
+// not. Access to a trial or plan is only ever granted from the account record,
+// and the webhook used to be the only thing that wrote it: when it was late,
+// failed or never arrived, the member saw "Your free trial has started!" over
+// a paywall, clicked "Start free trial" again and Stripe opened a second
+// subscription on the same card. The checkout success pages and the checkout
+// route call this with the subscription read from Stripe, so access no longer
+// waits on the webhook.
+//
+// Only a 'trialing' or 'active' subscription is recorded, never over a Pass
+// Guarantee and never over a different plan that is still running. The write
+// is skipped if the webhook recorded this subscription meanwhile, so a later
+// webhook update is never overwritten with older data. Returns true when the
+// account holds this subscription afterwards.
+async function recordLiveSubscription(sub, req) {
+  if (!sub || !['trialing', 'active'].includes(sub.status)) return false;
+  const rec = subscriptionRecord(sub);
+  if (!rec) return false;
+  const holder = await User.findById(rec.userId).select('subscription nceAccess');
+  if (!holder) return false;
+  const current = holder[rec.path] || {};
+  if (current.stripeSubscriptionId === sub.id) return true;
+  if (current.tier === rec.guaranteeTier) return false;
+  if (liveStripeSubscription(current)) return false;
+
+  const result = await User.updateOne(
+    { _id: rec.userId, [`${rec.path}.stripeSubscriptionId`]: { $ne: sub.id } },
+    rec.update,
+  );
+  if (!result.modifiedCount) return true; // the webhook got there first
+  console.warn(`! ${rec.label} subscription ${sub.id} (${sub.status}) recorded for user ${rec.userId} before its webhook arrived`);
+  logActivity({ type: 'subscription.synced', severity: 'warn', userId: rec.userId, message: `${rec.label} ${sub.status === 'trialing' ? 'free trial' : 'subscription'} recorded from Stripe before the webhook arrived. Check the Stripe webhook endpoint if this repeats.`, meta: { tier: rec.subTier, status: sub.status, subscriptionId: sub.id, periodEnd: rec.periodEnd }, req });
+  return true;
+}
+
+// Every subscription Stripe holds for this customer on one exam, newest first,
+// including cancelled ones. The account record can lag Stripe (see
+// recordLiveSubscription), so the checkout route asks Stripe before opening a
+// second subscription or a second trial.
+async function stripeSubscriptionsFor(customerId, exam) {
+  const list = await getStripe().subscriptions.list({ customer: customerId, status: 'all', limit: 100 });
+  return (list.data || []).filter((s) => {
+    const t = TIERS[s.metadata && s.metadata.tier];
+    return examOf(t && t.mode === 'subscription' ? t : TIERS.monthly) === exam;
+  });
+}
+
 router.post('/create-checkout-session', requireAuth, async (req, res) => {
   try {
     const { tier, guaranteeTermsAccepted } = req.body;
@@ -340,6 +430,25 @@ router.post('/create-checkout-session', requireAuth, async (req, res) => {
       customerId = customer.id;
       user.subscription.stripeCustomerId = customerId;
       await user.save();
+    }
+
+    // The account record can lag Stripe when a webhook is late or lost, so
+    // ask Stripe too before opening a subscription: a running one on this
+    // exam is recorded and refused (no second subscription on the card), and
+    // a trial already taken on this exam is refused even if it was cancelled.
+    if (tierConfig.mode === 'subscription') {
+      const existing = await stripeSubscriptionsFor(customerId, examOf(tierConfig));
+      const running = existing.find((s) => ['trialing', 'active', 'past_due'].includes(s.status) && !s.cancel_at_period_end);
+      if (running) {
+        await recordLiveSubscription(running, req).catch((e) => console.error('subscription sync error:', e.message));
+        return res.status(409).json({
+          code: 'ALREADY_SUBSCRIBED',
+          error: 'You already have a plan for this exam. Manage or change it from your account page.',
+        });
+      }
+      if (trialDays && existing.some((s) => s.trial_start)) {
+        return res.status(400).json({ code: 'TRIAL_NOT_AVAILABLE', error: 'This account has already had its free trial, so this plan starts right away.' });
+      }
     }
 
     // Record guarantee terms acceptance timestamp
@@ -465,6 +574,18 @@ router.get('/session/:id', requireAuth, async (req, res) => {
     // will be charged and when, from the subscription Stripe opened.
     const sub = session.subscription && typeof session.subscription === 'object' ? session.subscription : null;
     const trial = !!(sub && sub.status === 'trialing' && sub.trial_end);
+    // A finished subscription checkout is recorded on the account now rather
+    // than waiting on the webhook, so the plan or trial opens the moment the
+    // member is back. `recorded` false means the account does not hold it yet
+    // and the success page says setup is still finishing.
+    let recorded = null;
+    if (session.mode === 'subscription' && session.status === 'complete' && sub
+        && sub.metadata?.userId === String(req.userId)) {
+      recorded = await recordLiveSubscription(sub, req).catch((e) => {
+        console.error('subscription sync error:', e.message);
+        return false;
+      });
+    }
     const price = sub && sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
     res.json({
       id: session.id,
@@ -476,6 +597,7 @@ router.get('/session/:id', requireAuth, async (req, res) => {
       trial,
       trialEnd: trial ? new Date(sub.trial_end * 1000) : null,
       planAmount: price && typeof price.unit_amount === 'number' ? price.unit_amount : null,
+      recorded,
     });
   } catch (err) {
     console.error('payment session lookup error:', err.message);
@@ -645,17 +767,9 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
       case 'customer.subscription.created':
       case 'customer.subscription.updated': {
         const sub = event.data.object;
-        const userId = sub.metadata?.userId;
-        if (!userId) break;
-
-        // The tier the checkout was opened for. NCE tiers live on
-        // User.nceAccess and never touch the NCMHCE plan; an NCMHCE
-        // subscription with an unknown tier is recorded as monthly.
-        const metaTier = sub.metadata?.tier;
-        const subTier = TIERS[metaTier]?.mode === 'subscription' ? metaTier : 'monthly';
-        const cfg = TIERS[subTier];
-        const path = planPathFor(cfg);
-        const label = cfg.exam === 'nce' ? `NCE ${subTier}` : subTier;
+        const rec = subscriptionRecord(sub);
+        if (!rec) break;
+        const { userId, subTier, path, label, price, periodEnd, update } = rec;
 
         // A Pass Guarantee on this exam outranks any recurring plan: once it is
         // on the account, events from the subscription it replaced (set to
@@ -663,38 +777,22 @@ router.post('/webhook', express.raw({ type: 'application/json' }), async (req, r
         // over it.
         const holder = await User.findById(userId).select('subscription nceAccess');
         const current = holder && holder[path];
-        if (current && current.tier === (cfg.exam === 'nce' ? 'nce_guarantee' : 'guarantee')) {
+        if (current && current.tier === rec.guaranteeTier) {
           console.log(`– Subscription ${event.type} ignored: user ${userId} holds the ${current.tier}`);
           break;
         }
 
-        const price = sub.items && sub.items.data && sub.items.data[0] && sub.items.data[0].price;
-        const update = {
-          [`${path}.tier`]: subTier,
-          [`${path}.status`]: sub.status, // 'trialing', 'active', 'past_due', etc.
-          [`${path}.source`]: 'stripe',
-          [`${path}.stripeSubscriptionId`]: sub.id,
-          [`${path}.cancelAtPeriodEnd`]: !!sub.cancel_at_period_end,
-        };
-        if (price && typeof price.unit_amount === 'number') update[`${path}.planAmount`] = price.unit_amount;
-        // Only write the date when Stripe actually gave us one — never
-        // overwrite a good value with null, and never write an Invalid Date.
-        const periodEnd = subPeriodEnd(sub);
-        if (periodEnd) update[`${path}.currentPeriodEnd`] = periodEnd;
-
         // Free trial (card up front). While it runs, currentPeriodEnd is the
-        // day the card is charged, and trialUsedAt records that this account
-        // has had its one trial. The transition out of 'trialing' is the
-        // moment that matters: to 'active' the card was charged and the plan
-        // is paid; to anything else the charge failed, so access stops now
-        // rather than running through a period nobody paid for (Stripe keeps
-        // retrying; a later success arrives as another update, back to
-        // 'active', and restores the real period end).
+        // day the card is charged, and trialUsedAt (set by subscriptionRecord)
+        // records that this account has had its one trial. The transition out
+        // of 'trialing' is the moment that matters: to 'active' the card was
+        // charged and the plan is paid; to anything else the charge failed, so
+        // access stops now rather than running through a period nobody paid
+        // for (Stripe keeps retrying; a later success arrives as another
+        // update, back to 'active', and restores the real period end).
         const wasTrialing = event.data.previous_attributes?.status === 'trialing';
         let trialNote = null;
-        if (sub.status === 'trialing') {
-          update[`${path}.trialUsedAt`] = sub.trial_start ? new Date(sub.trial_start * 1000) : new Date();
-        } else if (wasTrialing && sub.status === 'active') {
+        if (wasTrialing && sub.status === 'active') {
           trialNote = 'converted';
         } else if (wasTrialing && ['past_due', 'unpaid', 'incomplete', 'incomplete_expired'].includes(sub.status)) {
           trialNote = 'declined';

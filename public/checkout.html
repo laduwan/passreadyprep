@@ -253,20 +253,39 @@
       if (isGuarantee) document.getElementById('guar-success').classList.add('show');
       // A free trial charged nothing today. Say what the card will be charged
       // and when, from the subscription Stripe opened, and where to cancel.
-      if (params.get('trial') === '1' && TIERS[tier]) {
+      const isTrial = params.get('trial') === '1' && !!TIERS[tier];
+      if (isTrial) {
         document.getElementById('thank-you').textContent = 'Your free trial has started!';
         desc.textContent = `Your ${TIERS[tier].name} free trial is active. Nothing was charged today.`;
-        if (token) {
-          fetch('/api/payment/session/' + encodeURIComponent(params.get('session_id')), { headers: { Authorization: `Bearer ${token}` } })
-            .then(r => r.ok ? r.json() : null)
-            .then(d => {
-              if (!d || !d.trial) return;
-              const when = d.trialEnd ? ' on ' + fmtDate(d.trialEnd) : ' when the trial ends';
-              const amt = d.planAmount != null ? money(d.planAmount) : 'the plan price';
-              desc.textContent = `Your ${TIERS[tier].name} free trial is active. Nothing was charged today: your card will be charged ${amt}${when} unless you cancel first. Cancel any time from Manage subscription on your account page. We'll email you the day before.`;
-            })
-            .catch(() => {});
-        }
+      }
+      // A recurring plan opens on the account when the server has recorded the
+      // subscription. Reading the session records it (without waiting for
+      // Stripe's webhook); until it is on the account, say setup is finishing
+      // instead of promising access the paywall would then refuse.
+      if (token && isRecurring) {
+        const sid = params.get('session_id');
+        const pending = () => {
+          document.getElementById('thank-you').textContent = 'Almost there…';
+          desc.textContent = `Your card is saved and your ${isTrial ? 'free trial' : 'plan'} is being set up. This usually takes a few seconds. Please don't start checkout again. If your access hasn't opened in a few minutes, email support@passreadyprep.com and we'll sort it out.`;
+        };
+        const check = (tries) => fetch('/api/payment/session/' + encodeURIComponent(sid), { headers: { Authorization: `Bearer ${token}` } })
+          .then(r => r.ok ? r.json() : null)
+          .then(d => {
+            if (!d) return;
+            if (d.recorded === false) {
+              pending();
+              if (tries > 0) setTimeout(() => check(tries - 1), 4000);
+              return;
+            }
+            if (!isTrial) return;
+            document.getElementById('thank-you').textContent = 'Your free trial has started!';
+            if (!d.trial) { desc.textContent = `Your ${TIERS[tier].name} free trial is active. Nothing was charged today.`; return; }
+            const when = d.trialEnd ? ' on ' + fmtDate(d.trialEnd) : ' when the trial ends';
+            const amt = d.planAmount != null ? money(d.planAmount) : 'the plan price';
+            desc.textContent = `Your ${TIERS[tier].name} free trial is active. Nothing was charged today: your card will be charged ${amt}${when} unless you cancel first. Cancel any time from Manage subscription on your account page. We'll email you the day before.`;
+          })
+          .catch(() => {});
+        check(5);
       }
       return;
     }
