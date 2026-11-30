@@ -1094,7 +1094,15 @@ html.theme-light .facts input,html.theme-light .plan-date{color-scheme:light}
     renderHome();
     if (/purchase=success/.test(location.search)) {
       stage.insertAdjacentHTML('afterbegin', '<div class="banner ok">Payment received. Your NCE plan is being activated. This page refreshes in a moment.</div>');
-      setTimeout(function(){ loadAll().then(renderHome); }, 3000); // give the webhook a moment
+      // Reading the checkout session records a new subscription or trial on
+      // the account without waiting for Stripe's webhook; then reload.
+      var sid = new URLSearchParams(location.search).get('session_id');
+      var synced = sid && /^cs_/.test(sid) && TOKEN
+        ? fetch('/api/payment/session/' + encodeURIComponent(sid), { headers: { Authorization: 'Bearer ' + TOKEN } }).catch(function(){})
+        : Promise.resolve();
+      synced.then(function(){
+        setTimeout(function(){ loadAll().then(renderHome); }, 1500);
+      });
     }
   }).catch(function(e){
     // Keep the static hero and page copy; just say the live part didn't load.

@@ -125,6 +125,15 @@ Rules the code keeps, and that must stay true together:
 - **One live subscription per exam.** `create-checkout-session` answers
   `ALREADY_SUBSCRIBED` while one runs; plan changes go through the billing
   portal. The pricing page disables recurring plans for members on one.
+- **Access never waits on the webhook.** `GET /api/payment/session/:id`
+  (read by `checkout.html` and `nce.html` on return from Stripe) records a
+  `trialing` / `active` subscription on the account with
+  `recordLiveSubscription`, and `create-checkout-session` lists the customer's
+  subscriptions in Stripe before opening one, so a late or lost webhook can't
+  leave a member with a saved card, no access and a second trial.
+  `subscriptionRecord` builds the account fields for both the webhook and the
+  sync; change it, not a copy. A sync logs `subscription.synced` (warn): if
+  those keep appearing, the Stripe webhook endpoint is not delivering.
 - The legacy clock (`trialStartedAt`, `nceAccess.trialStartedAt`) and admin
   grants (`trialEndsAt`) still run out on their own; nothing sets the clocks.
 - The iOS app has no Stripe: it keeps selling through In-App Purchase, and a
