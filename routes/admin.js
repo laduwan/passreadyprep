@@ -519,9 +519,9 @@ router.get('/analytics', async (_req, res) => {
 
     const domainPerf = {};
     if (passRates && passRates.domainAll) {
-      for (const [dom, scores] of Object.entries(passRates.domainAll)) {
-        const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
-        domainPerf[dom] = { label: DOMAIN_LABELS[dom] || dom, mean: Math.round(avg * 1000) / 10, n: scores.length };
+      for (const [dom, t] of Object.entries(passRates.domainAll)) {
+        const mean = t.total ? Math.round((t.ok / t.total) * 1000) / 10 : null;
+        domainPerf[dom] = { label: DOMAIN_LABELS[dom] || dom, mean, n: t.total, attempts: t.attempts };
       }
     }
 
@@ -536,11 +536,13 @@ router.get('/analytics', async (_req, res) => {
       casePerf.sort((a, b) => a.avgScore - b.avgScore);
     }
 
-    const itemSummary = { total: 0, veryHard: 0, hard: 0, moderate: 0, easy: 0, veryEasy: 0, negativeDisc: 0, poorDisc: 0, deadDistractors: 0 };
+    const minItemN = passRates ? passRates.minItemN : 10;
+    const minFlagN = passRates ? passRates.minFlagN : 20;
+    const itemSummary = { minItemN, minFlagN, total: 0, veryHard: 0, hard: 0, moderate: 0, easy: 0, veryEasy: 0, negativeDisc: 0, poorDisc: 0, deadDistractors: 0 };
     if (passRates && passRates.questionStats) {
       const items = Object.entries(passRates.questionStats)
         .map(([, d]) => ({ pValue: d.total ? d.correct / d.total : null, total: d.total }))
-        .filter((i) => i.total >= 3);
+        .filter((i) => i.total >= minItemN);
       itemSummary.total = items.length;
       items.forEach((i) => {
         if (i.pValue < 0.3) itemSummary.veryHard++;
@@ -570,12 +572,16 @@ router.get('/analytics', async (_req, res) => {
         passRate: passRates.passRate,
         passingCount: passRates.passingCount,
         passThreshold: passRates.passThreshold,
+        firstAttempt: passRates.firstAttempt,
+        excludedBreaks: passRates.excludedBreaks,
+        excludedAbandoned: passRates.excludedAbandoned,
       } : null,
       cronbachAlpha: passRates && passRates.cronbachAlpha != null ? {
         value: passRates.cronbachAlpha,
         interpretation: alphaInterp(passRates.cronbachAlpha),
         items: passRates.alphaItemCount,
         attempts: passRates.alphaAttemptCount,
+        cases: passRates.alphaCaseCount,
       } : null,
       domainPerformance: domainPerf,
       distribution: passRates ? passRates.distribution : null,
