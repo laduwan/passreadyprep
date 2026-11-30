@@ -351,10 +351,10 @@ function renderPassRates(pr) {
   // Domain averages
   lines.push('DOMAIN PERFORMANCE');
   lines.push('-'.repeat(60));
-  lines.push('  Domain                  Mean %   Attempts');
-  for (const [dom, scores] of Object.entries(pr.domainAll).sort((a, b) => a[0].localeCompare(b[0]))) {
-    const avg = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length * 100).toFixed(1) : 'N/A';
-    lines.push(`  ${(DOMAIN_LABELS[dom] || dom).padEnd(24)} ${avg.padStart(6)}%   ${String(scores.length).padStart(6)}`);
+  lines.push('  Domain                  Mean %   Questions');
+  for (const [dom, t] of Object.entries(pr.domainAll).sort((a, b) => a[0].localeCompare(b[0]))) {
+    const avg = t.total ? (t.ok / t.total * 100).toFixed(1) : 'N/A';
+    lines.push(`  ${(DOMAIN_LABELS[dom] || dom).padEnd(24)} ${avg.padStart(6)}%   ${String(t.total).padStart(6)}`);
   }
   lines.push('');
 
@@ -463,7 +463,7 @@ function renderPassRates(pr) {
     lines.push('INTERNAL CONSISTENCY');
     lines.push('-'.repeat(40));
     lines.push(`  Cronbach's alpha:  ${pr.cronbachAlpha.toFixed(3)}`);
-    lines.push(`  Based on:          ${pr.alphaItemCount} items across ${pr.alphaAttemptCount} attempts`);
+    lines.push(`  Based on:          ${pr.alphaCaseCount} cases (~${pr.alphaItemCount} items each), ${pr.alphaAttemptCount} first attempts`);
     const interp = pr.cronbachAlpha >= 0.9 ? 'excellent' : pr.cronbachAlpha >= 0.8 ? 'good' : pr.cronbachAlpha >= 0.7 ? 'acceptable' : pr.cronbachAlpha >= 0.6 ? 'questionable' : pr.cronbachAlpha >= 0.5 ? 'poor' : 'unacceptable';
     lines.push(`  Interpretation:    ${interp}`);
     lines.push('');

@@ -177,6 +177,7 @@
     var h = '<table><tr><th>Domain</th><th class="num">Mean %</th><th class="num">Responses</th><th>Performance</th></tr>';
     for(var dom in domPerf){
       var d = domPerf[dom];
+      if(d.mean == null) continue;
       var cls = d.mean>=70?'good':d.mean>=50?'warn':'bad';
       var barW = Math.min(100,Math.max(2,d.mean));
       var barColor = d.mean>=70?'var(--emerald)':d.mean>=50?'var(--amber-400)':'var(--red-400)';
@@ -204,9 +205,10 @@
 
   function renderItemSummary(s){
     if(!s || !s.total){
-      $('diffSpread').innerHTML='<p class="empty">Need 3+ responses per item.</p>';
-      $('discQuality').innerHTML='<p class="empty">Need 5+ responses per item.</p>';
-      $('distHealth').innerHTML='<p class="empty">Need 5+ responses per item.</p>';
+      var mi = (s && s.minItemN) || 10, mf = (s && s.minFlagN) || 20;
+      $('diffSpread').innerHTML='<p class="empty">Need '+mi+'+ first-attempt responses per item.</p>';
+      $('discQuality').innerHTML='<p class="empty">Need '+mf+'+ responses per item.</p>';
+      $('distHealth').innerHTML='<p class="empty">Need '+mf+'+ responses per item.</p>';
       return;
     }
     var diff = '<table style="font-size:12px">';
@@ -215,17 +217,17 @@
     diff += '<tr><td>Moderate (0.50-0.69)</td><td class="num good">'+s.moderate+'</td></tr>';
     diff += '<tr><td>Easy (0.70-0.89)</td><td class="num">'+s.easy+'</td></tr>';
     diff += '<tr><td>Very easy (p&ge;0.90)</td><td class="num warn">'+s.veryEasy+'</td></tr>';
-    diff += '</table><div class="section-note">'+s.total+' items with 3+ responses</div>';
+    diff += '</table><div class="section-note">'+s.total+' items with '+s.minItemN+'+ first-attempt responses. Retakes are left out.</div>';
     $('diffSpread').innerHTML = diff;
 
     var disc = '<div style="margin:8px 0">';
     disc += '<div style="margin-bottom:4px">'+pillFor(s.negativeDisc+' negative','red')+' ';
     disc += pillFor(s.poorDisc+' poor','amber')+'</div>';
-    disc += '</div><div class="section-note">Negative = high scorers pick wrong answer more often. Review these items.</div>';
+    disc += '</div><div class="section-note">Negative = high scorers pick wrong answer more often. Review these items. Items with '+s.minFlagN+'+ responses only.</div>';
     $('discQuality').innerHTML = disc;
 
     var dead = '<div style="font-size:22px;font-weight:700;color:'+(s.deadDistractors>0?'var(--amber-400)':'var(--emerald-400)')+'">'+s.deadDistractors+'</div>';
-    dead += '<div class="section-note">Items with options nobody chose. These distractors need rewriting.</div>';
+    dead += '<div class="section-note">Items with options nobody chose, counted once '+s.minFlagN+'+ people answered and 10+ missed it. These distractors need rewriting.</div>';
     $('distHealth').innerHTML = dead;
   }
 
@@ -306,19 +308,23 @@
 
     $('sPassRate').textContent = pct(o.passRate);
     $('sPassRate').className = 'stat-value ' + (o.passRate>=70?'good':o.passRate>=50?'warn':'bad');
-    $('sPassSub').textContent = o.passingCount + '/' + o.totalAttempts + ' (>=' + o.passThreshold + '%)';
+    var fa = o.firstAttempt;
+    $('sPassSub').textContent = o.passingCount + '/' + o.totalAttempts + ' (>=' + o.passThreshold + '%)' +
+      (fa && fa.passRate != null ? ' | first tries ' + fa.passRate + '%' : '');
 
     $('sMean').textContent = o.scores.mean + '%';
-    $('sRange').textContent = 'Median ' + o.scores.median + '% | Range ' + o.scores.min + '-' + o.scores.max + '%';
+    $('sRange').textContent = 'Median ' + o.scores.median + '% | Range ' + o.scores.min + '-' + o.scores.max + '%' +
+      (fa && fa.mean != null ? ' | first tries ' + fa.mean + '%' : '');
+    $('sTotalAttempts').title = 'Case attempts only. Excluded: ' + (o.excludedBreaks||0) + ' study breaks, ' + (o.excludedAbandoned||0) + ' with no answers.';
 
     if(data.cronbachAlpha){
       var a = data.cronbachAlpha;
       $('sAlpha').textContent = a.value;
       $('sAlpha').className = 'stat-value ' + alphaClass(a.value);
-      $('sAlphaSub').textContent = a.interpretation + ' (' + a.items + ' items, ' + a.attempts + ' attempts)';
+      $('sAlphaSub').textContent = a.interpretation + ' (avg of ' + a.cases + ' cases, ~' + a.items + ' items each, ' + a.attempts + ' first attempts)';
     } else {
       $('sAlpha').textContent = '-';
-      $('sAlphaSub').textContent = 'Need 10+ attempts with 5+ items';
+      $('sAlphaSub').textContent = 'Need a case with 10+ first attempts';
     }
 
     renderDomain(data.domainPerformance);
