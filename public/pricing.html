@@ -277,6 +277,9 @@
     ],
   };
   var DEFAULT_TIER = { ncmhce: 'pass3', nce: 'nce_pass3' };
+  // The free trial is on the monthly plan only (routes/payment.js TIERS), so
+  // a "Start free trial" link (?trial=1) opens with Monthly selected.
+  var TRIAL_TIER = { ncmhce: 'monthly', nce: 'nce_monthly' };
   var STUDY_HOME = { ncmhce: '/study', nce: '/nce.html' };
 
   var params = new URLSearchParams(location.search);
@@ -292,6 +295,8 @@
   // assumed eligible and the server has the final say at checkout.
   var access = null;
   function recurring(cfg) { return !!cfg && !cfg.terms; }
+  // Whether this plan starts with the free trial: the monthly plan only.
+  function hasTrial(cfg) { return !!cfg && cfg.tier === TRIAL_TIER[exam]; }
   function trialOffered() {
     if (APP) return false;
     if (!get('prp_token')) return true;
@@ -359,7 +364,7 @@
           + '<span class="pp-plan-short">' + esc(p.short) + '</span>'
         + '</span>'
         + '<span class="pp-plan-price">'
-          + (trialOffered() && recurring(p) ? '<span class="pp-plan-trial">' + trialDaysFor(p) + ' days free, then</span>' : '')
+          + (trialOffered() && hasTrial(p) ? '<span class="pp-plan-trial">' + trialDaysFor(p) + ' days free, then</span>' : '')
           + '<span class="pp-plan-amount">' + esc(amount(p)) + '</span>'
           + '<span class="pp-plan-per">' + esc(periodLabel(p)) + '</span>'
         + '</span>'
@@ -383,7 +388,7 @@
       $('terms-wrap').hidden = true;
       return;
     }
-    var trial = trialOffered() && recurring(cfg);
+    var trial = trialOffered() && hasTrial(cfg);
     $('summary').innerHTML = '<strong>' + esc(cfg.name) + '</strong> · '
       + (trial ? trialDaysFor(cfg) + ' days free, then ' : '') + esc(amount(cfg)) + ' '
       + esc(periodLabel(cfg)) + ' <span class="prp-meta">· ' + esc(cfg.note) + '</span>';
@@ -505,8 +510,8 @@
     nce: 'Full access to the NCE question bank, timed mock exams and your readiness by domain. Billed separately from NCMHCE.',
   };
   var SUBCOPY_TRIAL = {
-    ncmhce: 'Pick a plan and try every case simulation, the timed mock exams and your readiness score free for 7 days. Your card is not charged until the trial ends, and you can cancel before then from your account page.',
-    nce: 'Pick a plan and try the full NCE question bank, timed mock exams and your readiness by domain free for 7 days. Your card is not charged until the trial ends, and you can cancel before then from your account page.',
+    ncmhce: 'Start Monthly and try every case simulation, the timed mock exams and your readiness score free for 7 days. Your card is not charged until the trial ends, and you can cancel before then from your account page. Ready to commit? The 3- and 6-month passes start today.',
+    nce: 'Start Monthly and try the full NCE question bank, timed mock exams and your readiness by domain free for 7 days. Your card is not charged until the trial ends, and you can cancel before then from your account page. Ready to commit? The 3- and 6-month passes start today.',
   };
 
   // Headline and lead for the state this account is in: a new visitor or a
@@ -522,7 +527,7 @@
     }
     if (trialOffered()) {
       $('eyebrow').textContent = 'Start your 7-day free trial';
-      $('headline').textContent = 'Pick a plan. Pay nothing for 7 days.';
+      $('headline').textContent = 'Try Monthly free for 7 days.';
       $('subcopy').textContent = SUBCOPY_TRIAL[exam];
       return;
     }
@@ -614,7 +619,7 @@
         body: JSON.stringify({ tier: cfg.tier, guaranteeTermsAccepted: !!cfg.terms, trial: withTrial }),
       }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }); });
     }
-    var withTrial = trialOffered() && recurring(cfg);
+    var withTrial = trialOffered() && hasTrial(cfg);
     checkout(withTrial)
       .then(function (res) {
         if (!res.ok) {
@@ -656,7 +661,7 @@
     var next = b.getAttribute('data-exam');
     if (next === exam) return;
     exam = next;
-    selected = DEFAULT_TIER[exam];
+    selected = (params.get('trial') === '1' ? TRIAL_TIER : DEFAULT_TIER)[exam];
     history.replaceState({}, '', '/pricing.html?exam=' + exam);
     $('loading').hidden = false;
     loadExam();
@@ -685,7 +690,7 @@
   // ── Start ──────────────────────────────────────────────────────────────
   var u = user();
   if (u && u.email) $('signout').hidden = false;
-  selected = params.get('tier') || DEFAULT_TIER[exam];
+  selected = params.get('tier') || (params.get('trial') === '1' ? TRIAL_TIER : DEFAULT_TIER)[exam];
   loadExam();
 })();
 </script>

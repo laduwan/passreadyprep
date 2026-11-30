@@ -97,14 +97,14 @@ function startTrialEmail(user) {
         <h2 style="color:#0F172A;margin-top:0;">Your free trial is waiting, ${name}</h2>
         <p style="color:#4a4a4a;line-height:1.6;">
           You created your PassReady Prep account but haven't started your ${TRIAL_DAYS}-day free trial yet.
-          Pick a plan and you get full access to all 290+ cases, timed mock exams, flashcards, decision trees
+          Start the Monthly plan and you get full access to all 290+ cases, timed mock exams, flashcards, decision trees
           and the DSM-5-TR reference for ${TRIAL_DAYS} days. Your card isn't charged until the trial ends,
           and you can cancel before then from your account page.
         </p>${ctaButton(`${APP_URL}/pricing.html?exam=ncmhce&trial=1`, 'Start your free trial')}
         <p style="color:#888;font-size:12px;text-align:center;">PassReady Prep</p>
       </div>
     `,
-    text: `Your free trial is waiting, ${name}. Pick a plan to start your ${TRIAL_DAYS}-day free trial of everything; your card isn't charged until it ends, and you can cancel before then. ${APP_URL}/pricing.html?exam=ncmhce&trial=1`,
+    text: `Your free trial is waiting, ${name}. Start the Monthly plan to begin your ${TRIAL_DAYS}-day free trial of everything; your card isn't charged until it ends, and you can cancel before then. ${APP_URL}/pricing.html?exam=ncmhce&trial=1`,
   };
 }
 

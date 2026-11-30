@@ -824,7 +824,7 @@ function accessCard(level, message){
     if(ACCESS && ACCESS.trialEligible && !window.PRP_NATIVE){
       return '<div class="card gate-card"><div class="gate-tag">Free '+trialDays()+'-day trial</div>'
         + '<h2>Start your free trial to keep studying</h2>'
-        + '<p class="lead" style="margin-bottom:0">Pick a plan and work all '+bankSize()+' cases, the timed mock exam and your readiness score free for '+trialDays()+' days. Your card isn\'t charged until the trial ends, and you can cancel before then.</p>'
+        + '<p class="lead" style="margin-bottom:0">Start the Monthly plan and work all '+bankSize()+' cases, the timed mock exam and your readiness score free for '+trialDays()+' days. Your card isn\'t charged until the trial ends, and you can cancel before then.</p>'
         + '<div class="row" style="margin-top:14px"><a class="btn" href="'+planHref()+'&trial=1">Start free trial ›</a></div></div>';
     }
     return '<div class="card gate-card"><div class="gate-tag">🔒 '+(guest ? 'Choose a plan' : 'Free trial ended')+'</div>'
@@ -1101,7 +1101,7 @@ function sellTop(){
     + '</div><div class="acts">'
     + '<a class="btn" href="/pricing.html?exam=ncmhce">See plans <span aria-hidden="true">→</span></a>'
     + '<a class="btn secondary" href="/guarantee.html">How the guarantee works <span aria-hidden="true">→</span></a>'
-    + (window.PRP_NATIVE ? '' : '<span class="fine">Plans from $29 a month. '+trialDays()+'-day free trial on every plan, cancel any time.</span>')
+    + (window.PRP_NATIVE ? '' : '<span class="fine">Plans from $29 a month. '+trialDays()+'-day free trial on Monthly, cancel any time.</span>')
     + '</div></div>';
 
   h += '<div class="home-top"><div class="hero">'

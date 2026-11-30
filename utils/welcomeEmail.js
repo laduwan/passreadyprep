@@ -49,7 +49,7 @@ function welcomeEmail(user) {
   const now = Date.now();
   const name = firstName(user);
   const subject = 'Welcome to PassReady Prep: your free trial is ready';
-  const preheader = `${TRIAL_DAYS} days of full access. Pick a plan to start; your card isn't charged until the trial ends.`;
+  const preheader = `${TRIAL_DAYS} days of full access on the Monthly plan; your card isn't charged until the trial ends.`;
   const html = `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -59,13 +59,13 @@ function welcomeEmail(user) {
 <div style="text-align:center;margin-bottom:28px;"><span style="font-size:22px;font-weight:800;color:#34D399;">PassReady Prep</span></div>
 <div style="background:#1E293B;border-radius:16px;padding:28px;margin-bottom:16px;">
   <div style="color:#E2E8F0;font-size:17px;margin-bottom:20px;">Hi ${esc(name)},</div>
-  ${P(`Your account is ready. <strong style="color:#E2E8F0;">Pick a plan to start your ${TRIAL_DAYS}-day free trial</strong>: your card isn't charged until the trial ends, you can cancel before then from your account page, and in the meantime you have full access to every NCMHCE study tool: all 290+ case simulations, the timed mock exam, the AI debrief with Dr. Claire Moreau, flashcards, decision trees and the DSM-5-TR reference.`)}
-  ${step(1, 'Start your free trial, then open your first case', 'Pick a plan (nothing is charged for ' + TRIAL_DAYS + ' days), then read the intake, make the clinical calls across each domain, and see how every decision scores from -2 to +3. One case takes about 20 minutes.')}
+  ${P(`Your account is ready. <strong style="color:#E2E8F0;">Start the Monthly plan to begin your ${TRIAL_DAYS}-day free trial</strong>: your card isn't charged until the trial ends, you can cancel before then from your account page, and in the meantime you have full access to every NCMHCE study tool: all 290+ case simulations, the timed mock exam, the AI debrief with Dr. Claire Moreau, flashcards, decision trees and the DSM-5-TR reference.`)}
+  ${step(1, 'Start your free trial, then open your first case', 'Choose Monthly (nothing is charged for ' + TRIAL_DAYS + ' days), then read the intake, make the clinical calls across each domain, and see how every decision scores from -2 to +3. One case takes about 20 minutes.')}
   ${examDateStep(user, now)}
   ${step(3, 'Sit a timed mock when readiness holds above 60%', 'The full-length exam runs under the real 225-minute clock with the break after case 5, so the real day feels familiar.')}
   <div style="text-align:center;margin:22px 0 8px;">${button(SITE + '/pricing.html?exam=ncmhce&trial=1', 'Start your free trial')}</div>
   <div style="color:#64748B;font-size:13px;text-align:center;margin-top:18px;line-height:1.5;">
-    Taking the NCE as well? The NCE has its own ${TRIAL_DAYS}-day free trial and plans: <a href="${SITE}/pricing.html?exam=nce&trial=1" style="color:#34D399;">start it here</a>.<br>
+    Taking the NCE as well? The NCE has its own ${TRIAL_DAYS}-day free trial on its Monthly plan: <a href="${SITE}/pricing.html?exam=nce&trial=1" style="color:#34D399;">start it here</a>.<br>
     Plans start at $29 a month, and the Pass Guarantee is one payment with free access extensions until you pass. <a href="${SITE}/landing.html#pricing" style="color:#34D399;">See plans</a>.<br>
     Stuck on anything? Just reply to this email.
   </div>
@@ -78,7 +78,7 @@ function welcomeEmail(user) {
   const text = [
     `Hi ${name},`,
     '',
-    `Your account is ready. Pick a plan to start your ${TRIAL_DAYS}-day free trial of every NCMHCE study tool; your card isn't charged until the trial ends, and you can cancel before then.`,
+    `Your account is ready. Start the Monthly plan to begin your ${TRIAL_DAYS}-day free trial of every NCMHCE study tool; your card isn't charged until the trial ends, and you can cancel before then.`,
     '',
     `1. Start your free trial, then open your first case: ${SITE}/pricing.html?exam=ncmhce&trial=1`,
     user.examDate ? `2. Your study plan is keyed to your exam date (${fmtDate(user.examDate)}).` : '2. Add your exam date on the Study plan card so everything paces itself to it.',
