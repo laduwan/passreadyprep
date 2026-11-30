@@ -787,16 +787,26 @@ html.theme-light .facts input,html.theme-light .plan-date{color-scheme:light}
     } catch (e) { /* no targeting, ordinary page */ }
   }
 
+  // A signed-in account that has not had its NCE trial starts it from these
+  // plan cards: same checkout, with the card saved and nothing charged until
+  // the trial ends (routes/payment.js, one trial per account per exam).
+  function trialOnPlans(){
+    return !APP && !!STATUS && STATUS.accessLevel === 'expired' && !!STATUS.trialEligible;
+  }
+
   function pricingHtml(){
     if (STATUS.accessLevel === 'paid' || STATUS.accessLevel === 'gated') return '';
+    var trial = trialOnPlans();
     return '<div class="card" id="pricing"><h2>NCE plans</h2>'+
       '<p class="muted small" style="margin-top:-4px">Billed separately from NCMHCE. Cancel any time. Pass on any plan and your first CE course on CounselorReady is free: just come back and tell us you passed.</p><div class="plans">'+
       PLANS.map(function(p){
         var price = LIVE[p.tier] ? money(LIVE[p.tier].amount) : p.price;
+        var withTrial = trial && p.tier !== 'nce_guarantee';
         return '<div class="plan'+(p.best?' best':'')+'"><div class="pn">'+esc(p.name)+(p.note?' · '+esc(p.note):'')+'</div>'+
+          (withTrial ? '<div class="muted small">'+STATUS.trialDays+' days free, then</div>' : '')+
           '<div class="pp">'+esc(price)+' <small>'+esc(p.per)+'</small></div>'+
           '<ul>'+p.features.map(function(f){ return '<li>'+esc(f)+'</li>'; }).join('')+'</ul>'+
-          '<button class="btn'+(p.best?'':' btn-s')+'" data-buy="'+p.tier+'">Choose '+esc(p.name)+'</button></div>';
+          '<button class="btn'+(p.best?'':' btn-s')+'" data-buy="'+p.tier+'">'+(withTrial ? 'Start free trial' : 'Choose '+esc(p.name))+'</button></div>';
       }).join('')+'</div></div>';
   }
 
@@ -809,9 +819,21 @@ html.theme-light .facts input,html.theme-light .plan-date{color-scheme:light}
     // step (purchase.html in the iOS app, where plans are App Store purchases).
     if (tier === 'nce_guarantee') { location.href = (window.PRP_IAP ? '/purchase.html' : '/checkout.html') + '?tier=nce_guarantee'; return; }
     btn.disabled = true; btn.textContent = 'Opening checkout…';
-    api('/api/payment/create-checkout-session', { method:'POST', body:{ tier: tier } })
+    var withTrial = trialOnPlans();
+    api('/api/payment/create-checkout-session', { method:'POST', body:{ tier: tier, trial: withTrial } })
       .then(function(r){ location.href = r.url; })
-      .catch(function(e){ btn.disabled = false; btn.textContent = 'Try again'; alert(e.message); });
+      .catch(function(e){
+        btn.disabled = false;
+        // The server says this account has had its NCE trial: the plan is
+        // bought outright, so say so and let them press again.
+        if (withTrial && e.body && e.body.code === 'TRIAL_NOT_AVAILABLE') {
+          STATUS.trialEligible = false;
+          btn.textContent = 'Continue to checkout';
+          alert('This account has already had its NCE free trial, so this plan starts right away.');
+          return;
+        }
+        btn.textContent = 'Try again'; alert(e.message);
+      });
   }
 
   // ── Practice (feedback after every question) ──────────────────────
