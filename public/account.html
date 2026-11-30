@@ -158,7 +158,7 @@
     var h = '';
     if (tier === 'free') {
       if (APP) return '<p class="plan">No plan on this account</p>';
-      h += '<p class="plan">No plan yet</p><p class="meta">' + (exam === 'nce' ? 'Every NCE plan starts with a 7-day free trial; NCE plans are billed separately from NCMHCE.' : 'Every recurring plan starts with a 7-day free trial of everything.') + ' Your card isn\u2019t charged until the trial ends, and you can cancel before then.</p>';
+      h += '<p class="plan">No plan yet</p><p class="meta">' + (exam === 'nce' ? 'The NCE Monthly plan starts with a 7-day free trial; NCE plans are billed separately from NCMHCE.' : 'The Monthly plan starts with a 7-day free trial of everything.') + ' Your card isn\u2019t charged until the trial ends, and you can cancel before then.</p>';
       h += '<div class="row"><a class="btn primary" href="/pricing.html?exam=' + exam + '&trial=1">Start free trial or choose a plan</a></div>';
       return h;
     }

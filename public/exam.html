@@ -878,7 +878,7 @@ function renderGate(level, trialEligible){
     ? { title:'Your access is paused', body:'Submit your score report to restore access to timed mock exams.', href:'/score-report.html', cta:'Submit score report ›' }
     : level === 'expired'
     ? (isApp ? { title:'Choose a plan', body:'Timed mock exams are included in every plan.', href:'/pricing.html?exam=ncmhce', cta:'See plans ›' }
-           : trialEligible ? { title:'Start your free trial', body:'Timed mock exams come with the 7-day free trial. Pick a plan to start it; your card isn\u2019t charged until the trial ends.', href:'/pricing.html?exam=ncmhce&trial=1', cta:'Start free trial ›' }
+           : trialEligible ? { title:'Start your free trial', body:'Timed mock exams come with the 7-day free trial on the Monthly plan; your card isn\u2019t charged until the trial ends.', href:'/pricing.html?exam=ncmhce&trial=1', cta:'Start free trial ›' }
            : { title:'Mock exams are for subscribers', body:'Your free trial has ended. Subscribe to take full-length timed mock exams with a domain breakdown and answer review.', href:'/pricing.html?exam=ncmhce', cta:'See plans ›' })
     : { title:'Mock exams need an account', body:'Create a free account and start a 7-day free trial to take full-length timed mock exams with a domain breakdown and answer review.', href:'/register.html?next=/exam.html', cta:'Create an account ›' };
   let h = '<a href="/" class="back">‹ Dashboard</a>';

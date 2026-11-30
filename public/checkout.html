@@ -233,7 +233,8 @@
   // the card charged when they end unless the member cancels. Whether this
   // account still has one to start comes from the server; signed out, a new
   // visitor is assumed eligible and the server has the final say.
-  let trialEligible = isRecurring && !isGuarantee;
+  // Only the monthly plans carry the free trial (routes/payment.js TIERS).
+  let trialEligible = tier === 'monthly' || tier === 'nce_monthly';
   const fmtDate = (d) => { try { return new Date(d).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }); } catch (e) { return ''; } };
   const money = (cents) => '$' + (cents / 100).toFixed(cents % 100 ? 2 : 0);
 

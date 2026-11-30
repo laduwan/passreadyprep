@@ -97,8 +97,13 @@ This matches the App Store listing and the FAQ.
 (`nceLevel`, `nceTrialEligible`), `routes/payment.js` (checkout + webhook),
 `jobs/trialReminders.js`, `public/pricing.html`, `public/checkout.html`.
 
-There is no no-card trial. A trial is a Stripe subscription on a recurring plan
-opened from checkout with `trial: true`: `trial_period_days` is `TRIAL_DAYS`
+There is no no-card trial. A trial is a Stripe subscription on a **monthly**
+plan (`monthly`, `nce_monthly`: the tiers with `trial: true` in
+`routes/payment.js` `TIERS`) opened from checkout with `trial: true`. The 3-
+and 6-month passes never carry a trial: someone choosing a pass has decided,
+so it bills at checkout. A pass asked for with `trial` starts today at its
+price; the pages offer the trial on Monthly only (`pricing.html` `hasTrial`,
+`checkout.html`, `nce.html`'s plan cards) and `?trial=1` preselects Monthly. `trial_period_days` is `TRIAL_DAYS`
 (`NCE_TRIAL_DAYS` for NCE), the card is collected, nothing is charged until the
 trial ends. The webhook stores status `'trialing'`, `trialUsedAt` and
 `planAmount`; `accessFor` / `nceLevel` read `'trialing'` as level `'trial'`

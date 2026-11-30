@@ -695,7 +695,7 @@ THEORY_DATA.forEach(function(c){ c.items.forEach(function(i){ THEORIES.push({ ca
       ? {t:'Your access is paused', b:'Submit your score report to keep playing '+game+'.', href:'/score-report.html', cta:'Submit score report'}
       : level==='expired'
       ? (app ? {t:'Not included in your account', b:game+' is not part of your current account. Code Match stays free for everyone.'}
-             : {t:'Start a trial or plan to play', b:game+' comes with a trial or plan'+(both?' for the NCMHCE or NCE.':' for the NCMHCE.')+' Every recurring plan starts with a 7-day free trial.', href: both?'/pricing.html':'/pricing.html?exam=ncmhce', cta:'See plans'})
+             : {t:'Start a trial or plan to play', b:game+' comes with a trial or plan'+(both?' for the NCMHCE or NCE.':' for the NCMHCE.')+' The Monthly plan starts with a 7-day free trial.', href: both?'/pricing.html':'/pricing.html?exam=ncmhce', cta:'See plans'})
       : level==='signin'
       ? {t:'Sign in to play', b:'You were signed out. Sign in to keep playing '+game+'.', href:'/register.html?tab=login&next='+next, cta:'Sign in'}
       : {t: app?'Create a free account':'Free with your trial', b: app?'Create a free account to play '+game+'. Code Match stays free for everyone.':'Create a free account and start a 7-day free trial to play '+game+'. Code Match stays free for everyone.', href:'/register.html?next='+next, cta:'Create a free account', alt:true};

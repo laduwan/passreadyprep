@@ -143,6 +143,9 @@ const TIERS = {
     mode: 'subscription',
     tierName: 'monthly',
     billingMonths: 1,
+    // The free trial is offered on the monthly plan only. Someone choosing a
+    // 3- or 6-month pass has already decided, so it bills at checkout.
+    trial: true,
     // access expires when Stripe says subscription ends
   },
   pass3: {
@@ -202,6 +205,7 @@ const TIERS = {
     tierName: 'nce_monthly',
     exam: 'nce',
     billingMonths: 1,
+    trial: true, // see monthly
   },
   nce_pass3: {
     priceId: () => process.env.STRIPE_PRICE_NCE_PASS3,
@@ -407,10 +411,15 @@ router.post('/create-checkout-session', requireAuth, async (req, res) => {
     // Free trial: only on a recurring plan, only once per account per exam
     // (utils/access.js, utils/nceAccess.js). The card is collected now and
     // charged when the trial ends unless the member cancels first.
+    // Only the monthly plans carry a trial (TIERS[...].trial); a pass asked
+    // for with `trial` (an old page) simply starts today at its price, which
+    // Stripe Checkout shows before anything is charged.
     let trialDays = 0;
-    if (wantsTrial) {
+    if (wantsTrial && tierConfig.mode === 'subscription' && !tierConfig.trial) {
+      // no trial on this plan: fall through to a plain purchase
+    } else if (wantsTrial) {
       if (tierConfig.mode !== 'subscription') {
-        return res.status(400).json({ code: 'TRIAL_NOT_AVAILABLE', error: 'The free trial is for the recurring plans. The Pass Guarantee is a one-time purchase.' });
+        return res.status(400).json({ code: 'TRIAL_NOT_AVAILABLE', error: 'The free trial is on the Monthly plan. The Pass Guarantee is a one-time purchase.' });
       }
       const eligible = tierConfig.exam === 'nce' ? nceTrialEligible(user) : cardTrialEligible(user);
       if (!eligible) {
@@ -1415,7 +1424,7 @@ router.get('/plans', async (req, res) => {
         guarantee: !!cfg.guarantee,
         accessDays: cfg.accessDays || null,
         // Days of free trial a new account gets on this plan (card up front).
-        trialDays: cfg.mode === 'subscription' ? (cfg.exam === 'nce' ? NCE_TRIAL_DAYS : TRIAL_DAYS) : null,
+        trialDays: cfg.trial ? (cfg.exam === 'nce' ? NCE_TRIAL_DAYS : TRIAL_DAYS) : null,
       };
     }));
     const body = { exam, plans };

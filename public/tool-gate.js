@@ -60,7 +60,7 @@
         ? { title: 'Your access is paused', body: 'Submit your score report to restore access to ' + TOOL + '.', href: '/score-report.html', cta: 'Submit score report ›' }
         : level === 'expired'
         ? (app ? { title: 'Choose a plan', body: TOOL + ' and every other NCMHCE study tool are included in every plan.', href: '/pricing.html?exam=ncmhce', cta: 'See plans ›' }
-               : eligible ? { title: 'Start your free trial', body: TOOL + ' and every other NCMHCE study tool come with the 7-day free trial. Pick a plan to start it; your card isn\u2019t charged until the trial ends.', href: '/pricing.html?exam=ncmhce&trial=1', cta: 'Start free trial ›' }
+               : eligible ? { title: 'Start your free trial', body: TOOL + ' and every other NCMHCE study tool come with the 7-day free trial on the Monthly plan; your card isn\u2019t charged until the trial ends.', href: '/pricing.html?exam=ncmhce&trial=1', cta: 'Start free trial ›' }
                : { title: 'Your free trial has ended', body: 'Subscribe to keep using ' + TOOL + ' and every other NCMHCE study tool.', href: '/pricing.html?exam=ncmhce', cta: 'See plans ›' })
         : level === 'signin'
         ? { title: 'Sign in to continue', body: 'You were signed out. Sign in to keep using ' + TOOL + '.', href: '/register.html?tab=login&next=' + next, cta: 'Sign in ›' }
